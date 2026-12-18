@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared/shared.dart';
 
 import '../api/api_client.dart';
@@ -581,6 +582,12 @@ class NoteController extends ValueNotifier<NoteState> {
       value = value.copyWith(
         mode: value.mode == NoteMode.saving ? NoteMode.editing : value.mode,
         error: e,
+      );
+    } on http.ClientException {
+      if (_disposed) return;
+      value = value.copyWith(
+        mode: value.mode == NoteMode.saving ? NoteMode.editing : value.mode,
+        error: const NetworkException(),
       );
     } finally {
       if (identical(_writeInFlight, inFlight)) _writeInFlight = null;
