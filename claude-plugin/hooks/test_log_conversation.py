@@ -7,7 +7,11 @@ raises) so no network or server is required.
 
 from __future__ import annotations
 
+import io
+import json
 import os
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -351,6 +355,54 @@ class RunTests(unittest.TestCase):
             ("start", "**assistant**: hey"), ("end", "**assistant**: hey"),
         ])
 
+
+class HandoffTests(unittest.TestCase):
+    """The parent hands the event to a detached worker through a temp file
+    that holds the user's prompt, so it must not outlive a failed handoff."""
+
+    payload = {"hook_event_name": "UserPromptSubmit", "session_id": "s", "prompt": "secret"}
+
+    def setUp(self) -> None:
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
+        for patcher in (
+            mock.patch.object(tempfile, "tempdir", self.tmpdir.name),
+            mock.patch.dict(os.environ, {"ROBOT_NOTES_BASE_URL": "http://x", "ROBOT_NOTES_API_KEY": "k"}),
+            mock.patch.object(sys, "argv", ["log_conversation.py"]),
+            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(self.payload))),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_failed_worker_launch_removes_payload_file(self) -> None:
+        with mock.patch.object(lc.subprocess, "Popen", side_effect=OSError("boom")):
+            with self.assertRaises(OSError):
+                lc.main()
+        self.assertEqual(os.listdir(self.tmpdir.name), [])
+
+    def test_successful_launch_leaves_payload_file_for_worker(self) -> None:
+        with mock.patch.object(lc.subprocess, "Popen") as popen:
+            lc.main()
+        payload_path = popen.call_args.args[0][-1]
+        self.assertEqual(os.listdir(self.tmpdir.name), [os.path.basename(payload_path)])
+        with open(payload_path, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), self.payload)
+
+    def test_script_exits_zero_silently_when_handoff_fails(self) -> None:
+        run_hook_with_failing_popen = (
+            "import runpy, subprocess, sys\n"
+            "def fail(*a, **k): raise OSError('boom')\n"
+            "subprocess.Popen = fail\n"
+            "runpy.run_path(sys.argv[1], run_name='__main__')\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", run_hook_with_failing_popen, lc.__file__],
+            input=json.dumps(self.payload),
+            env=dict(os.environ, TMPDIR=self.tmpdir.name),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(os.listdir(self.tmpdir.name), [])
 
 
 if __name__ == "__main__":

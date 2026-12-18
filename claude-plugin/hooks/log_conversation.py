@@ -286,17 +286,27 @@ def main() -> None:
     if payload.get("hook_event_name") not in ("UserPromptSubmit", "Stop"):
         return
 
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
-        json.dump(payload, tmp)
-        tmp_path = tmp.name
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+            tmp_path = tmp.name
+            json.dump(payload, tmp)
 
-    subprocess.Popen(
-        [sys.executable, os.path.abspath(__file__), "--worker", tmp_path],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+        subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "--worker", tmp_path],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except BaseException:
+        # The file holds the user's prompt; only a launched worker may own it.
+        if tmp_path is not None:
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        raise
 
 
 if __name__ == "__main__":
