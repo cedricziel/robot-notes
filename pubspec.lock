@@ -252,10 +252,10 @@ packages:
     dependency: transitive
     description:
       name: dart_frog_lint
-      sha256: a3dd7762f8e430de79e047036f86404b130567d3be6cd1bca75c2bdb51a69b62
+      sha256: aeacac182beba8c75283a115a54f341ca30863514f97400a1d5639e688d44a3b
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.2"
+    version: "0.1.4"
   dart_frog_web_socket:
     dependency: transitive
     description:
@@ -648,10 +648,10 @@ packages:
     dependency: transitive
     description:
       name: go_router
-      sha256: "530dcbb298dc7c319aea9e3b7c580a61effb2abee2c93825d2dd8d5af0e230f1"
+      sha256: e6a22be350fee0b36b17cbb9f786fec804d314b9187149353877a575ef25ef2c
       url: "https://pub.dev"
     source: hosted
-    version: "18.0.2"
+    version: "18.2.1"
   golden_toolkit:
     dependency: transitive
     description:
