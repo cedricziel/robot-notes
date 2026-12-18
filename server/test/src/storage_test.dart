@@ -558,6 +558,29 @@ void main() {
         expect(File('${tmp.path}/content/Draft.md').existsSync(), isFalse);
       });
 
+      test('case-only title change keeps the note readable after a rescan',
+          () async {
+        final storage = _storage(tmp);
+        final v1 = await storage.create(title: 'Ideas', content: 'first');
+        await storage.update(
+          id: v1.id,
+          title: 'ideas',
+          content: 'second',
+          ifMatch: 1,
+        );
+
+        final reread = await _storage(tmp).read(v1.id);
+        expect(reread.version, 2);
+        expect(reread.title, 'ideas');
+        expect(reread.content, 'second');
+        expect(
+          Directory('${tmp.path}/content')
+              .listSync()
+              .map((e) => e.uri.pathSegments.last),
+          ['ideas.md'],
+        );
+      });
+
       test('path change moves the file to the new folder', () async {
         final storage = _storage(
           tmp,

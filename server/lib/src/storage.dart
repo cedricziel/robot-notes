@@ -536,8 +536,7 @@ class Storage {
           await _writeAtNewLocation(next, newRelPath, actor: actor);
         } else {
           await _writeAtNewLocation(next, newRelPath, actor: actor);
-          final oldFile = _fileForRelative(oldRelPath);
-          if (oldFile.existsSync()) await oldFile.delete();
+          await _deleteReplacedFile(oldRelPath, newRelPath);
           _idByKey.remove(oldKey);
         }
         _claim(id: id, key: newKey, relPath: newRelPath);
@@ -807,6 +806,26 @@ class Storage {
       await raf.close();
     }
     await tmp.rename(finalFile.path);
+  }
+
+  /// Removes the note's previous file. When [newRelPath] resolves to the
+  /// same file, as a case-only rename does on case-insensitive filesystems,
+  /// it renames that file to the new spelling instead.
+  Future<void> _deleteReplacedFile(
+    String oldRelPath,
+    String? newRelPath,
+  ) async {
+    final old = _fileForRelative(oldRelPath);
+    if (!old.existsSync()) return;
+    if (newRelPath != null) {
+      final replacement = _fileForRelative(newRelPath);
+      if (replacement.existsSync() &&
+          await FileSystemEntity.identical(old.path, replacement.path)) {
+        await old.rename(replacement.path);
+        return;
+      }
+    }
+    await old.delete();
   }
 
   Directory _noteHistory(String id) => Directory(
@@ -1344,8 +1363,7 @@ class Storage {
       await _atomicText(_fileForRelative(path), event['markdown'] as String);
     }
     if (oldPath != null && oldPath != path) {
-      final old = _fileForRelative(oldPath);
-      if (old.existsSync()) await old.delete();
+      await _deleteReplacedFile(oldPath, path);
     }
     if (injectFailure) await afterHistoryPublish?.call();
     final baseline = event['baseline'] as String?;
