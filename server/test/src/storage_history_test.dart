@@ -247,6 +247,51 @@ void main() {
     expect(await storage.revisions(note.id), isEmpty);
     expect(File('${history.path}.purge').existsSync(), false);
   });
+  test('case-only rename with history survives a rescan', () async {
+    final note = await storage.create(
+      title: 'Ideas',
+      content: 'first',
+      properties: {'history': true},
+    );
+    await storage.update(
+      id: note.id,
+      title: 'ideas',
+      content: 'second',
+      ifMatch: 1,
+    );
+
+    final reread = await Storage(contentDir: Directory('${dir.path}/content'))
+        .read(note.id);
+    expect(reread.version, 2);
+    expect(reread.content, 'second');
+  });
+
+  test('recovery replays a case-only rename without losing the note', () async {
+    final note = await storage.create(
+      title: 'Ideas',
+      content: 'first',
+      properties: {'history': true},
+    );
+    storage = Storage(
+      contentDir: Directory('${dir.path}/content'),
+      afterHistoryPublish: () async => throw StateError('crash'),
+    );
+    await expectLater(
+      storage.update(
+        id: note.id,
+        title: 'ideas',
+        content: 'second',
+        ifMatch: 1,
+      ),
+      throwsStateError,
+    );
+
+    storage = Storage(contentDir: Directory('${dir.path}/content'));
+    final recovered = await storage.read(note.id);
+    expect(recovered.version, 2);
+    expect(recovered.content, 'second');
+  });
+
   test('post-publication failure hides uncommitted state until recovery',
       () async {
     final note = await storage.create(
