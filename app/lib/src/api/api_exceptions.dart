@@ -84,3 +84,10 @@ class KnowledgeConflictException extends ApiException {
     : super(statusCode: 409);
   final Map<String, dynamic> details;
 }
+
+/// The request never got an HTTP response (offline, DNS, connection reset).
+/// [statusCode] is 0. Callers keep local state so the user can retry.
+class NetworkException extends ApiException {
+  const NetworkException({super.message = 'Could not reach the server'})
+    : super(statusCode: 0);
+}

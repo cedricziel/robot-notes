@@ -332,6 +332,62 @@ void main() {
     });
 
     test(
+      'save transport failure keeps the draft and a retry re-sends',
+      () async {
+        var puts = 0;
+        final mock = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == '/notes/01H') {
+            return http.Response(jsonEncode(_noteJson()), 200);
+          }
+          if (request.method == 'POST' &&
+              request.url.path == '/notes/01H/lock') {
+            return http.Response(jsonEncode(_lockJson()), 200);
+          }
+          if (request.method == 'PUT' && request.url.path == '/notes/01H') {
+            puts += 1;
+            if (puts == 1) throw http.ClientException('offline');
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode(
+                _noteJson(version: 2, content: body['content'] as String),
+              ),
+              200,
+            );
+          }
+          return http.Response('unexpected', 500);
+        });
+        final api = RobotNotesClient(config: _config, httpClient: mock);
+        final ctrl = NoteController(
+          api: api,
+          noteId: '01H',
+          actor: 'cedric',
+          scheduler: (_) => Completer<void>().future,
+          autosaveScheduler: (_) => Completer<void>().future,
+        );
+        addTearDown(ctrl.dispose);
+
+        await ctrl.open();
+        await ctrl.enterEditMode();
+        ctrl.setEditContent('draft');
+        await ctrl.save();
+
+        expect(puts, 1);
+        expect(ctrl.value.mode, NoteMode.editing);
+        expect(ctrl.value.error, isA<NetworkException>());
+        expect(ctrl.value.editContent, 'draft');
+        expect(ctrl.value.isDirty, isTrue);
+
+        await ctrl.save();
+
+        expect(puts, 2);
+        expect(ctrl.value.mode, NoteMode.editing);
+        expect(ctrl.value.error, isNull);
+        expect(ctrl.value.note?.version, 2);
+        expect(ctrl.value.isDirty, isFalse);
+      },
+    );
+
+    test(
       'save 409 puts the controller into conflict mode with server state',
       () async {
         final mock = MockClient((request) async {
@@ -641,6 +697,71 @@ void main() {
         expect(puts, ['edited']);
         expect(ctrl.value.mode, NoteMode.editing);
       });
+
+      test(
+        'a failed autosave keeps the draft and a manual retry saves',
+        () async {
+          final puts = <String>[];
+          var offline = true;
+          final mock = MockClient((request) async {
+            final path = request.url.path;
+            if (request.method == 'GET' && path == '/notes/01H') {
+              return http.Response(jsonEncode(_noteJson()), 200);
+            }
+            if (request.method == 'POST' && path == '/notes/01H/lock') {
+              return http.Response(jsonEncode(_lockJson()), 200);
+            }
+            if (request.method == 'PUT' && path == '/notes/01H') {
+              if (offline) {
+                offline = false;
+                throw http.ClientException('offline');
+              }
+              final body = jsonDecode(request.body) as Map<String, dynamic>;
+              puts.add(body['content'] as String);
+              return http.Response(
+                jsonEncode(
+                  _noteJson(version: 2, content: body['content'] as String),
+                ),
+                200,
+              );
+            }
+            return http.Response('unexpected', 500);
+          });
+          Completer<void>? gate;
+          final api = RobotNotesClient(config: _config, httpClient: mock);
+          final ctrl = NoteController(
+            api: api,
+            noteId: '01H',
+            actor: 'cedric',
+            scheduler: (_) => Completer<void>().future,
+            autosaveScheduler: (_) async {
+              gate = Completer<void>();
+              await gate!.future;
+            },
+          );
+          addTearDown(ctrl.dispose);
+
+          await ctrl.open();
+          await ctrl.enterEditMode();
+          ctrl.setEditContent('edited');
+          gate!.complete();
+          await Future<void>.delayed(Duration.zero);
+          await Future<void>.delayed(Duration.zero);
+
+          expect(offline, isFalse);
+          expect(puts, isEmpty);
+          expect(ctrl.value.mode, NoteMode.editing);
+          expect(ctrl.value.error, isA<NetworkException>());
+          expect(ctrl.value.editContent, 'edited');
+
+          await ctrl.save();
+
+          expect(puts, ['edited']);
+          expect(ctrl.value.mode, NoteMode.editing);
+          expect(ctrl.value.error, isNull);
+          expect(ctrl.value.isDirty, isFalse);
+        },
+      );
 
       test(
         'a new edit within the debounce window postpones the save',
