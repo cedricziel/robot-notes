@@ -132,3 +132,14 @@ def test_legacy_prepared_upgrade_is_durable_before_rpc_and_survives_lost_ack(tmp
     resumed = Outbox(tmp_path / 'queue.sqlite')
     assert resumed.deliver_one(lambda operation: calls.append(operation)) is True
     assert calls == [{'prepared': {'schema': 2, 'idempotency_key': 'frozen'}}] * 2
+
+
+def test_expiry_counts_every_operation_it_deletes_while_the_clock_advances(tmp_path):
+    queue = Outbox(tmp_path / 'queue.sqlite', retention_seconds=10, clock=lambda: 0.0)
+    queue.enqueue({'content': 'evidence'})
+    readings = iter([9.999, 10.0])
+    queue.clock = lambda: next(readings, 10.0)
+    delivered = []
+    queue.deliver_one(lambda operation: delivered.append(operation))
+    status = queue.status()
+    assert status['pending'] + status['expired'] + len(delivered) == 1

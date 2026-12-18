@@ -153,6 +153,23 @@ def test_expired_pending_evidence_cannot_be_replaced_by_a_text_checkpoint(make_p
 
 
 @respx.mock
+def test_flush_never_reports_success_for_evidence_expired_while_the_clock_advances(make_provider):
+    provider = make_provider()
+    route = respx.put(url__regex=BASE + '/evidence/.*').mock(side_effect=ack)
+    provider._start_evidence_delivery = lambda: None
+    provider._evidence_outbox.clock = lambda: 0
+    provider.sync_turn('hi', 'hello', messages=[{'role': 'tool', 'content': 'expiring'}])
+    retention = 7 * 86400
+    readings = iter([retention - 0.001, retention])
+    provider._evidence_outbox.clock = lambda: next(readings, retention)
+    try:
+        provider.flush_evidence()
+    except RuntimeError:
+        return
+    assert route.called
+
+
+@respx.mock
 def test_delayed_old_session_turn_keeps_original_lineage_after_switch(make_provider):
     provider = make_provider()
     route = respx.put(url__regex=BASE + '/evidence/.*').mock(side_effect=ack)

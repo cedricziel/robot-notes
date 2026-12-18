@@ -52,10 +52,9 @@ class Outbox:
         return connection
 
     def _expire(self, db):
-        count = db.execute('SELECT COUNT(*) FROM operations WHERE expires <= ?', (self.clock(),)).fetchone()[0]
-        db.execute('DELETE FROM operations WHERE expires <= ?', (self.clock(),))
+        expired = db.execute('DELETE FROM operations WHERE expires <= ?', (self.clock(),)).rowcount
         db.execute('DELETE FROM pending_keys WHERE operation_id NOT IN (SELECT id FROM operations)')
-        db.execute("UPDATE counters SET value = value + ? WHERE name = 'expired'", (count,))
+        db.execute("UPDATE counters SET value = value + ? WHERE name = 'expired'", (expired,))
 
     def enqueue(self, operation: dict, *, idempotency_key: str | None = None) -> None:
         """Queue an operation, preserving the first pending effect for a supplied key."""
