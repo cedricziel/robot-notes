@@ -104,7 +104,7 @@ COPY --from=web-builder /workspace/app/build/web/ /
 # ---------------------------------------------------------------------------
 # Server builder
 # ---------------------------------------------------------------------------
-FROM dart:3.14.3-sdk@sha256:31b42c0bb0560957418577584c6f4d58f18dd418732a44e44e37b87799e67222 AS builder
+FROM dart:3.14.4-sdk@sha256:d8305614715c7638d847ad57904cd96e4f407363b5cd11984010ec66ab8e0f47 AS builder
 
 ENV PATH="/root/.pub-cache/bin:${PATH}"
 
