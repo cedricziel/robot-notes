@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.28](https://github.com/cedricziel/robot-notes/compare/v0.2.27...v0.2.28) (2026-12-22)
+
+
+### Bug Fixes
+
+* **app:** recover note save from transport failures ([#479](https://github.com/cedricziel/robot-notes/issues/479)) ([f9751b1](https://github.com/cedricziel/robot-notes/commit/f9751b1827dbf1126ecffd692d6dd0d45109c196))
+* **claude-plugin:** remove hook payload file when worker handoff fails ([#476](https://github.com/cedricziel/robot-notes/issues/476)) ([4be1ecd](https://github.com/cedricziel/robot-notes/commit/4be1ecd861d90541b8569cb55155ff130afd8a98))
+* **hermes:** count expired outbox operations from the delete itself ([#477](https://github.com/cedricziel/robot-notes/issues/477)) ([beff4ac](https://github.com/cedricziel/robot-notes/commit/beff4ac884135b4d9ea25da94140360f0d506119))
+* **server:** keep notes renamed by case only on case-insensitive filesystems ([#478](https://github.com/cedricziel/robot-notes/issues/478)) ([882fc84](https://github.com/cedricziel/robot-notes/commit/882fc848e298263eb99560fbce57892c96451271))
+
 ## [0.2.27](https://github.com/cedricziel/robot-notes/compare/v0.2.26...v0.2.27) (2026-10-31)
 
 
