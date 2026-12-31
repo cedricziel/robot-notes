@@ -14,7 +14,7 @@ resolution: workspace
 dependencies:
   args: ^2.7.0
   crypto: ^3.0.8
-  dart_frog: ^1.2.0
+  dart_frog: ^1.2.8
   dart_frog_web_socket: ^1.0.3
   dart_otel_api: ^0.1.2
   dart_otel_exporter_otlp_http: ^0.1.1
